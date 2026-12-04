@@ -25,7 +25,7 @@ fn serve(count: usize, handler: Handler) -> (String, thread::JoinHandle<()>) {
                     .map(|h| h.value.to_string())
             };
             assert_eq!(header("X-API-Key").as_deref(), Some("test-key"));
-            assert_eq!(header("User-Agent").as_deref(), Some("etchv-rust/1.7.0"));
+            assert_eq!(header("User-Agent").as_deref(), Some("etchv-rust/2.0.0"));
             let method = req.method().as_str().to_owned();
             let url = req.url().to_owned();
             let mut body = String::new();
@@ -329,11 +329,11 @@ fn input_errors_are_local() {
         .unwrap_err(),
     );
     check(
-        c.submit_embed(Media::Video, b"x", &json!({}), Options::new(), None)
+        c.submit_embed(Media::Image, b"x", &json!({}), Options::new(), None)
             .unwrap_err(),
     );
     check(
-        c.submit_embed(Media::Video, b"x", &data, Options::new(), Some("wh_bad"))
+        c.submit_embed(Media::Image, b"x", &data, Options::new(), Some("wh_bad"))
             .unwrap_err(),
     );
     check(c.get_job("req_../../x").unwrap_err());

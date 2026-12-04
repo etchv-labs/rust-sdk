@@ -221,7 +221,7 @@ pub struct Link {
     pub name: String,
     /// The source asset (`ast_…`).
     pub asset_id: String,
-    /// `image`, `document` or `video`.
+    /// `image` or `document`.
     pub media_type: String,
     /// `active`, `revoked`, `expired` or `unavailable` (the source file was
     /// deleted or expired, so no new copies are made).
@@ -275,7 +275,7 @@ pub struct LinkPage {
 pub struct LinkEstimate {
     /// The source asset.
     pub asset_id: String,
-    /// `image`, `document` or `video`.
+    /// `image` or `document`.
     pub media_type: String,
     /// When copies would be made: `on_open` or `on_create`.
     pub prepare: String,

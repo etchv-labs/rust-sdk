@@ -35,7 +35,6 @@ fn contract() {
         .unwrap();
         let result = match f["media"].as_str().unwrap() {
             "documents" => c.embed_document(&b, &data, opts.clone()),
-            "videos" => c.embed_video(&b, &data, opts.clone()),
             _ => c.embed_image(&b, &data, opts.clone()),
         }
         .unwrap();
@@ -44,7 +43,6 @@ fn contract() {
         assert_eq!(result.filename, format!("protected.{ext}"));
         let d = match f["media"].as_str().unwrap() {
             "documents" => c.detect_document(&b, opts),
-            "videos" => c.detect_video(&b, opts),
             _ => c.detect_image(&b, opts),
         }
         .unwrap();
@@ -68,7 +66,6 @@ fn contract() {
     ] {
         let ext = match scenario {
             "embed-job" => "pdf",
-            "detect-job" => "mp4",
             _ => "png",
         };
         let f = formats.iter().find(|f| f["extension"] == ext).unwrap();
@@ -84,7 +81,9 @@ fn contract() {
             .idempotency_key("stable-key");
         let r = match scenario {
             "embed-job" => c.embed_document(&b, &data, opts).map(|_| ()),
-            "detect-job" => c.detect_video(&b, opts).map(|_| ()),
+            "detect-job" => c
+                .get_detection_result(&format!("req_{}", "b".repeat(64)))
+                .map(|_| ()),
             "bad-detection" | "bad-units" => c.detect_image(&b, opts).map(|_| ()),
             _ => c.embed_image(&b, &data, opts).map(|_| ()),
         };

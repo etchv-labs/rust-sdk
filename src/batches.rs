@@ -58,7 +58,7 @@ pub enum BatchFile {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct BatchItem {
-    /// The file's name; its extension sets the media type (images, `pdf`, `mp4` or `mov`).
+    /// The file's name; its extension sets the media type (images, `pdf`, `docx` or `pptx`).
     pub filename: String,
     /// Non-empty JSON object embedded for this file (up to 8 KB as JSON).
     pub data: Value,

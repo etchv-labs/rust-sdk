@@ -13,7 +13,7 @@ pub struct Asset {
     pub name: String,
     /// `source` or `watermarked`.
     pub kind: String,
-    /// `image`, `document` or `video`.
+    /// `image` or `document`.
     pub media_type: String,
     /// File format, for example `PNG`.
     pub format: String,
@@ -88,7 +88,7 @@ pub struct AssetListOptions {
     pub cursor: Option<String>,
     /// `source` or `watermarked`.
     pub kind: Option<String>,
-    /// `image`, `document` or `video`.
+    /// `image` or `document`.
     pub media_type: Option<String>,
     /// Only assets carrying this 64-character watermark ID.
     pub watermark_id: Option<String>,
@@ -114,7 +114,7 @@ impl AssetListOptions {
         self.kind = Some(kind.into());
         self
     }
-    /// Filter by `image`, `document` or `video`.
+    /// Filter by `image` or `document`.
     pub fn media_type(mut self, media_type: impl Into<String>) -> Self {
         self.media_type = Some(media_type.into());
         self

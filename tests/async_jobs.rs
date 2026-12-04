@@ -8,7 +8,7 @@ fn async_receipts_never_poll() {
     let server = Server::http("127.0.0.1:0").unwrap();
     let base = format!("http://{}", server.server_addr());
     let worker = thread::spawn(move || {
-        for _ in 0..6 {
+        for _ in 0..4 {
             let req = server
                 .recv_timeout(Duration::from_secs(5))
                 .unwrap()
@@ -42,7 +42,7 @@ fn async_receipts_never_poll() {
     });
     let client = Client::with_options("test-key", &base, Duration::from_secs(2)).unwrap();
     let webhook = format!("wh_{}", "a".repeat(32));
-    for media in [Media::Image, Media::Document, Media::Video] {
+    for media in [Media::Image, Media::Document] {
         let options = || Options::new().idempotency_key("stable_test_key");
         assert_eq!(
             client

@@ -1,6 +1,6 @@
 //! Official Rust client for the [Etchv](https://etchv.com) watermarking API.
 //!
-//! Embed and detect invisible forensic watermarks in images, PDFs and videos,
+//! Embed and detect invisible forensic watermarks in images, PDFs and documents,
 //! manage the asset library, webhooks and customer storage destinations.
 //!
 //! This is a **blocking**, server-side client. Call it from ordinary threads,
@@ -91,13 +91,13 @@ pub const DEFAULT_BASE_URL: &str = "https://api.etchv.com";
 /// Default client deadline used by [`Client::new`].
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 /// Largest file accepted for embedding (50 MB, for images and PDFs). The API
-/// rejects DOCX, PPTX and videos over 20 MB with status 413. A PDF has 1 to 2,000
+/// rejects DOCX and PPTX files over 20 MB with status 413. A PDF has 1 to 2,000
 /// pages, and its watermarked copy must fit in 95 MB with 48 KB per page, so a
 /// 2,000-page PDF can be up to about 1 MB.
 pub const MAX_FILE_SIZE: usize = 50 * 1024 * 1024;
 /// Largest file accepted for detection (192 MB): detection checks files Etchv
-/// delivered, up to 192 MB for images, 95 MB for PDFs and 100 MB for DOCX,
-/// PPTX and video.
+/// delivered, up to 192 MB for images, 95 MB for PDFs and 100 MB for DOCX
+/// and PPTX.
 pub const MAX_DETECTION_FILE_SIZE: usize = 192 * 1024 * 1024;
 /// Default [`Client::with_large_file_threshold`]: files above 40 MB go through
 /// an upload session instead of the request body.
@@ -116,8 +116,6 @@ pub enum Media {
     Image,
     /// PDF, DOCX or PPTX (`/watermarks/documents`).
     Document,
-    /// MP4, MOV, WebM, Matroska, MPEG or AVI video (`/watermarks/videos`).
-    Video,
 }
 
 impl Media {
@@ -125,21 +123,18 @@ impl Media {
         match self {
             Media::Image => UploadKind::Image,
             Media::Document => UploadKind::Document,
-            Media::Video => UploadKind::Video,
         }
     }
     fn segment(self) -> &'static str {
         match self {
             Media::Image => "images",
             Media::Document => "documents",
-            Media::Video => "videos",
         }
     }
     fn default_filename(self) -> &'static str {
         match self {
             Media::Image => "image.png",
             Media::Document => "document.pdf",
-            Media::Video => "video.mp4",
         }
     }
 }
@@ -152,19 +147,16 @@ pub enum UploadKind {
     Image,
     /// Embedding a PDF (up to 50 MB), DOCX or PPTX (up to 20 MB).
     Document,
-    /// Embedding a video (up to 20 MB).
-    Video,
     /// Detecting a delivered file (up to 192 MB).
     Detect,
 }
 
 impl UploadKind {
-    /// Wire value: `image`, `document`, `video` or `detect`.
+    /// Wire value: `image`, `document` or `detect`.
     pub fn as_str(self) -> &'static str {
         match self {
             UploadKind::Image => "image",
             UploadKind::Document => "document",
-            UploadKind::Video => "video",
             UploadKind::Detect => "detect",
         }
     }
@@ -177,7 +169,7 @@ impl UploadKind {
 pub struct UploadSession {
     /// Upload ID (`upl_…`).
     pub upload_id: String,
-    /// `image`, `document`, `video` or `detect`.
+    /// `image`, `document` or `detect`.
     pub kind: String,
     /// Sanitized filename.
     pub filename: String,
@@ -825,10 +817,6 @@ impl Client {
     ) -> Result<EmbedResult> {
         self.embed(Media::Document, file, data, options)
     }
-    /// Embed forensic `data` in a video and wait for the verified result.
-    pub fn embed_video(&self, file: &[u8], data: &Value, options: Options) -> Result<EmbedResult> {
-        self.embed(Media::Video, file, data, options)
-    }
     /// Detect a watermark in an image (synchronous).
     ///
     /// A dropped connection is retried with the same idempotency key
@@ -852,10 +840,6 @@ impl Client {
     /// keeps its result like any job whatever [`Options::keep_result`] says.
     pub fn detect_document(&self, file: &[u8], options: Options) -> Result<DetectionResult> {
         self.detect(Media::Document, file, options)
-    }
-    /// Detect watermarks in each frame of a video, retrying and polling like embedding.
-    pub fn detect_video(&self, file: &[u8], options: Options) -> Result<DetectionResult> {
-        self.detect(Media::Video, file, options)
     }
 
     /// Submit a background embedding job (`POST /watermarks/{media}/async`)
@@ -964,7 +948,7 @@ impl Client {
         embedding(b, h)
     }
     fn detect(&self, media: Media, file: &[u8], options: Options) -> Result<DetectionResult> {
-        if media != Media::Video && file.len() > SYNC_DETECTION_MAX_SIZE {
+        if file.len() > SYNC_DETECTION_MAX_SIZE {
             // Synchronous image and PDF detection stops at 95 MB; larger delivered files run as a job.
             let options = Options {
                 keep_result: None,
@@ -1014,9 +998,9 @@ impl Client {
         options: Options,
     ) -> Result<(Vec<u8>, HeaderMap)> {
         let detect = data.is_none();
-        // Embedding and video detection are durable jobs; image/PDF detection is synchronous,
+        // Embedding is a durable job; image/PDF detection is synchronous,
         // and the API replays it for the same key, so it is resent after a dropped connection.
-        let durable = !detect || media == Media::Video;
+        let durable = !detect;
         let resend = !durable;
         let (path, mut upload, key) =
             prepare(media, file, data, options, durable || resend, detect, None)?;
@@ -1031,7 +1015,6 @@ impl Client {
             e
         };
         self.upload_large(&mut upload, kind).map_err(keyed)?;
-        let detection_job = detect && media == Media::Video;
         let uploaded = upload.upload_id.is_some();
         let started = Instant::now();
         let sent = self.media_request(
@@ -1041,7 +1024,7 @@ impl Client {
             key.clone(),
             durable,
             resend,
-            detection_job,
+            false,
         );
         match sent {
             Err(e) if resend && uploaded && e.code().as_deref() == Some("upload_consumed") => {
@@ -1050,15 +1033,7 @@ impl Client {
                 // the same key, within the first send's deadline.
                 upload.upload_id = None;
                 self.upload_large(&mut upload, kind).map_err(keyed)?;
-                self.media_request(
-                    started,
-                    path,
-                    Some(upload),
-                    key,
-                    durable,
-                    resend,
-                    detection_job,
-                )
+                self.media_request(started, path, Some(upload), key, durable, resend, false)
             }
             sent => sent,
         }
@@ -1362,7 +1337,7 @@ fn prepare<'a>(
         pairs.push(("accelerator", accelerator.as_str()));
     }
     if let Some(keep_result) = options.keep_result {
-        if !detect || media == Media::Video || is_async {
+        if !detect || is_async {
             return Err(Error::input(
                 "keep_result applies to instant image and document detection only",
             ));
@@ -1484,8 +1459,6 @@ fn detection(b: &[u8], h: &HeaderMap) -> Result<DetectionResult> {
     Ok(d)
 }
 
-const EBML: &[u8] = b"\x1a\x45\xdf\xa3";
-
 fn extension(b: &[u8], mime: &str) -> Option<&'static str> {
     match mime {
         "image/png" if b.starts_with(b"\x89PNG\r\n\x1a\n") => Some("png"),
@@ -1498,15 +1471,6 @@ fn extension(b: &[u8], mime: &str) -> Option<&'static str> {
         "image/vnd.adobe.photoshop" if b.starts_with(b"8BPS\0\x01") => Some("psd"),
         "image/vnd.adobe.photoshop" if b.starts_with(b"8BPS\0\x02") => Some("psb"),
         "application/pdf" if b.starts_with(b"%PDF-") => Some("pdf"),
-        "video/mp4" if b.get(4..8) == Some(b"ftyp") => Some("mp4"),
-        "video/quicktime" if b.get(4..8) == Some(b"ftyp") => Some("mov"),
-        "video/webm" if b.starts_with(EBML) => Some("webm"),
-        "video/x-matroska" if b.starts_with(EBML) => Some("mkv"),
-        "video/mpeg" if b.starts_with(b"\0\0\x01\xba") => Some("mpg"),
-        "video/mp2t" if b.len() > 376 && b[0] == 0x47 && b[188] == 0x47 && b[376] == 0x47 => {
-            Some("ts")
-        }
-        "video/x-msvideo" if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"AVI ") => Some("avi"),
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             if b.starts_with(b"PK\x03\x04") =>
         {
@@ -1527,8 +1491,8 @@ mod tests {
 
     #[test]
     fn user_agent_carries_version() {
-        assert_eq!(VERSION, "1.7.0");
-        assert_eq!(USER_AGENT, "etchv-rust/1.7.0");
+        assert_eq!(VERSION, "2.0.0");
+        assert_eq!(USER_AGENT, "etchv-rust/2.0.0");
     }
 
     #[test]

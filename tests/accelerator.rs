@@ -119,7 +119,7 @@ fn durable_jobs_keep_accelerator_and_honor_retry_after_on_429() {
         move |req| {
             let q = query(&req);
             match (req.method().as_str(), route(&req).as_str()) {
-                ("POST", "/watermarks/videos") => {
+                ("POST", "/watermarks/documents") => {
                     posts += 1;
                     assert_eq!(q.get("accelerator").unwrap(), "gpu");
                     if posts == 1 {
@@ -148,17 +148,6 @@ fn durable_jobs_keep_accelerator_and_honor_retry_after_on_429() {
                 ("GET", path) if path == format!("/watermarks/jobs/{receipt}/result") => {
                     png(req, Some("gpu"))
                 }
-                ("POST", "/watermarks/videos/detect") => {
-                    assert_eq!(q.get("accelerator").unwrap(), "gpu");
-                    respond(
-                        req,
-                        202,
-                        json!({"request_id": receipt, "status":"queued"})
-                            .to_string()
-                            .into_bytes(),
-                        &[("Retry-After", "0.01")],
-                    )
-                }
                 ("GET", path) if path == format!("/watermarks/detection-jobs/{receipt}/result") => {
                     // Job result JSON without the header.
                     detection(
@@ -170,13 +159,13 @@ fn durable_jobs_keep_accelerator_and_honor_retry_after_on_429() {
                 other => panic!("unexpected request {other:?}"),
             }
         },
-        5,
+        4,
     );
     let client = Client::with_options("test-key", &base, Duration::from_secs(5)).unwrap();
     let started = std::time::Instant::now();
     let embedded = client
-        .embed_video(
-            b"video",
+        .embed_document(
+            b"%PDF-1.7",
             &json!({"asset":"test"}),
             Options::new().accelerator(Accelerator::Gpu),
         )
@@ -184,7 +173,7 @@ fn durable_jobs_keep_accelerator_and_honor_retry_after_on_429() {
     assert!(started.elapsed() >= Duration::from_millis(50));
     assert_eq!(embedded.accelerator, Some(Accelerator::Gpu));
     let detected = client
-        .detect_video(b"video", Options::new().accelerator(Accelerator::Gpu))
+        .get_detection_result(&format!("req_{}", "b".repeat(64)))
         .unwrap();
     assert_eq!(detected.accelerator, Some(Accelerator::Gpu));
     worker.join().unwrap();
@@ -382,7 +371,7 @@ fn active_content_is_sent_for_pdf_embedding_only() {
     for error in [
         offline.embed_image(PNG, &data, remove()).unwrap_err(),
         offline
-            .submit_embed(Media::Video, b"video", &data, remove(), None)
+            .submit_embed(Media::Image, PNG, &data, remove(), None)
             .unwrap_err(),
         offline
             .detect_document(b"%PDF-1.7\n", remove())

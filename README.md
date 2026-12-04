@@ -1,6 +1,6 @@
 # Etchv Rust SDK
 
-Server-side Rust client for [Etchv](https://etchv.com): embed and detect invisible forensic watermarks in images, PDFs and videos.
+Server-side Rust client for [Etchv](https://etchv.com): embed and detect invisible forensic watermarks in images, PDFs and documents.
 
 ## Install
 
@@ -32,10 +32,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Image and PDF uploads are limited to 50 MB; DOCX, PPTX and video uploads to 20 MB. A PDF has 1 to 2,000
+Image and PDF uploads are limited to 50 MB; DOCX and PPTX uploads to 20 MB. A PDF has 1 to 2,000
 pages, and its watermarked copy must fit in 95 MB with 48 KB per page, so a 2,000-page PDF can be up to
 about 1 MB. Detection takes the files Etchv delivered: up to 192 MB for images, 95 MB for PDFs and 100 MB
-for DOCX, PPTX and video.
+for DOCX and PPTX.
 
 ## Large files
 
@@ -223,10 +223,10 @@ the link, the recipient and when they first opened it (needs `links:read`);
 Every method returns `Result<T, etchv::Error>`. `Error` has `kind` (`ErrorKind::Api`, `Timeout`, `Transport`, ...),
 `status_code` (`0` when no HTTP response), `request_id`, `idempotency_key` and `message()`.
 Include the request ID when contacting support.
-Embedding and video detection retry HTTP 429, 502, 503 and 504 (honoring `Retry-After`) until the client deadline.
+Embedding retries HTTP 429, 502, 503 and 504 (honoring `Retry-After`) until the client deadline.
 
 These methods also retry a dropped connection until the client deadline: `embed_image`,
-`embed_document`, `embed_video`, `detect_video`, `submit_embed`, `submit_detection`,
+`embed_document`, `submit_embed`, `submit_detection`,
 `get_embed_result`, `get_detection_result`, `submit_batch`, `submit_batch_zip`, `get_batch`,
 `wait_for_batch`, `batch_results`, `cancel_batch`, `list_batches`, `create_link`, `detect_image`,
 `detect_document`, `download_asset`, `download_storage_delivery` and `download_batch_archive`

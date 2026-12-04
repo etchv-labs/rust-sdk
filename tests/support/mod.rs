@@ -71,7 +71,7 @@ impl TestServer {
                     if !detection {
                         assert!(text.contains("{\"asset\":\"example\"}"))
                     }
-                    if !detection || f["media"] == "videos" {
+                    if !detection {
                         let key = headers.get("idempotency-key").unwrap();
                         assert!(!key.is_empty());
                         let previous = keys
@@ -92,7 +92,9 @@ impl TestServer {
                     (200, expected, f["mime"].as_str().unwrap().to_owned());
                 let mut extra = vec![("X-Request-ID", job.clone())];
                 let pending = ["embed-job", "detect-job", "deadline"].contains(&scenario)
-                    && (method == "POST" || scenario == "deadline");
+                    && (method == "POST"
+                        || scenario == "deadline"
+                        || scenario == "detect-job" && counts[&count_key] == 1);
                 let json = match scenario {
                     "retry" if counts[&count_key] == 1 => {
                         status = 503;
@@ -175,7 +177,7 @@ impl TestServer {
             assert_eq!(counts.get("retry/png/POST"), Some(&2));
             assert_eq!(counts.get("failed/png/POST"), Some(&1));
             assert!(counts.get("embed-job/pdf/GET").is_some_and(|n| *n >= 1));
-            assert!(counts.get("detect-job/mp4/GET").is_some_and(|n| *n >= 1));
+            assert!(counts.get("detect-job/png/GET").is_some_and(|n| *n >= 2));
         });
         Self {
             base,
